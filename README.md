@@ -10,6 +10,24 @@ after the built-in Windows volume flyout.
 > United / D&M Holdings). "Denon" and "Marantz" are trademarks of their
 > respective owners, used here only to describe compatibility.
 
+## Quick start (no compiling required)
+
+1. Download `DenonTray-vX.Y.Z-win-x64.zip` from the
+   [latest release](https://github.com/alamone/DenonTray/releases/latest).
+2. Extract `DenonTray.exe` anywhere you like and run it. There is no installer
+   and nothing else to install — the exe is fully self-contained.
+3. If Windows SmartScreen shows *"Windows protected your PC"*, click
+   **More info → Run anyway**. The warning appears because the binary is
+   unsigned (code-signing certificates cost money), not because anything is
+   wrong; you can also build from source below if you prefer.
+4. A volume number appears in the system tray (check the hidden-icons **^**
+   overflow and drag it onto the taskbar). On first run the app scans the
+   network and connects to your receiver automatically, or shows a picker if
+   it finds more than one.
+5. That's it: scroll over the icon to change volume, left-click for the
+   slider, right-click for mute, receiver selection, the volume limiter, and
+   "Start with Windows".
+
 ## Features
 
 - **Tray icon shows the current volume** (absolute scale; orange with a strikethrough when muted, gray `--` when the receiver is unreachable).
@@ -48,14 +66,6 @@ Requirements: the receiver must be on the LAN with **Network Control enabled**
 (Setup → Network → Network Control → Always On, on most models). Auto-discovery
 additionally relies on the receiver's UPnP advertisement; if discovery comes up
 empty, enter the receiver's hostname or IP manually.
-
-## Download
-
-Grab the zip from the [latest release](https://github.com/alamone/DenonTray/releases/latest),
-extract `DenonTray.exe` anywhere, and run it — no installer and no .NET runtime
-required (the exe is self-contained). Windows SmartScreen may warn on first run
-since the binary is unsigned; choose "More info → Run anyway". Use the tray
-icon's right-click menu to make it start with Windows.
 
 ## Build & run
 
