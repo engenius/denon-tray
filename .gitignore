@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+
+# local notes, not for publication
+Denon-receiver-volume-control-systray-app.md

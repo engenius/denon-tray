@@ -1,0 +1,16 @@
+using System.Diagnostics;
+using Microsoft.Win32;
+
+namespace DenonTray;
+
+static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        using var mutex = new Mutex(true, "DenonTray_SingleInstance", out bool isNew);
+        if (!isNew) return;
+        ApplicationConfiguration.Initialize();
+        Application.Run(new TrayApp());
+    }
+}
