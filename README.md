@@ -49,6 +49,14 @@ Requirements: the receiver must be on the LAN with **Network Control enabled**
 additionally relies on the receiver's UPnP advertisement; if discovery comes up
 empty, enter the receiver's hostname or IP manually.
 
+## Download
+
+Grab the zip from the [latest release](https://github.com/alamone/DenonTray/releases/latest),
+extract `DenonTray.exe` anywhere, and run it — no installer and no .NET runtime
+required (the exe is self-contained). Windows SmartScreen may warn on first run
+since the binary is unsigned; choose "More info → Run anyway". Use the tray
+icon's right-click menu to make it start with Windows.
+
 ## Build & run
 
 ```

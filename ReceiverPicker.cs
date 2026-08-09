@@ -66,8 +66,6 @@ sealed class ReceiverPicker : Form
             Bounds = new Rectangle(12, 250, 356, 25),
             Text = currentHost ?? "",
         };
-        _manual.TextChanged += (_, _) => _ok.Enabled = _manual.Text.Trim().Length > 0;
-
         _ok = new Button
         {
             Text = "OK",
@@ -75,6 +73,7 @@ sealed class ReceiverPicker : Form
             Enabled = _manual.Text.Trim().Length > 0,
         };
         _ok.Click += (_, _) => Accept();
+        _manual.TextChanged += (_, _) => _ok.Enabled = _manual.Text.Trim().Length > 0;
 
         var cancel = new Button
         {
