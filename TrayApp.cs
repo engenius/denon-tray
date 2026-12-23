@@ -362,21 +362,26 @@ sealed class TrayApp : ApplicationContext
             Interlocked.Exchange(ref _lastTrayWheelTick, Environment.TickCount64);
         }
 
-        if (delta > 0)
+        int direction = delta > 0 ? 1 : -1;
+        double current = _pendingVolume ?? _denon.Volume;
+        double fraction = current - Math.Floor(current);
+        double next = Math.Abs(fraction - 0.5) < 0.001
+            ? direction > 0 ? Math.Ceiling(current) : Math.Floor(current)
+            : current + direction;
+
+        if (_config.LimiterEnabled && direction > 0 && next > _config.VolumeLimit)
         {
-            if (_config.LimiterEnabled && _denon.Volume + 0.5 > _config.VolumeLimit)
-            {
-                if (_denon.Volume < _config.VolumeLimit) _ = _denon.SetVolume(_config.VolumeLimit);
-                NotifyLimiterEngaged();
-            }
-            else
-            {
-                _ = _denon.VolumeUp();
-            }
+            next = _config.VolumeLimit;
+            NotifyLimiterEngaged();
         }
-        else
+
+        next = Math.Clamp(next, 0, _denon.MaxVolume);
+        _pendingVolume = next;
+        if (!_sendTimer.Enabled)
         {
-            _ = _denon.VolumeDown();
+            _sendTimer.Start();
+            _pendingVolume = null;
+            _ = _denon.SetVolume(next);
         }
         return true;
     }
