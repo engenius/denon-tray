@@ -12,8 +12,4 @@
     <Version>1.0.1</Version>
   </PropertyGroup>
 
-  <Target Name="StopRunningDenonTray" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT'">
-    <Exec Command="taskkill /F /IM DenonTray.exe &gt;nul 2&gt;&amp;1" IgnoreExitCode="true" />
-  </Target>
-
 </Project>

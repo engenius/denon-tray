@@ -405,7 +405,7 @@ sealed class TrayApp : ApplicationContext
         double vol = _denon?.Volume ?? 0;
         bool muted = _denon?.Muted ?? false;
 
-        UpdateIcon(vol, muted, connected);
+        UpdateIcon(vol, _denon?.MaxVolume ?? 98, muted, connected);
         _icon.Text = !configured ? "Denon AVR — no receiver configured"
             : !connected ? "Denon AVR — offline"
             : $"Denon AVR — {vol:0.#} ({vol - 80:+0.#;-0.#;0} dB){(muted ? " muted" : "")}";
@@ -413,29 +413,34 @@ sealed class TrayApp : ApplicationContext
         _flyout.UpdateState(vol, _denon?.MaxVolume ?? 98, muted, connected);
     }
 
-    void UpdateIcon(double volume, bool muted, bool connected)
+    void UpdateIcon(double volume, double maxVolume, bool muted, bool connected)
     {
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            string text = connected ? Math.Round(volume).ToString("0") : "--";
-            Color color = !connected ? Color.Gray : muted ? Color.Orange : Color.White;
-            using var font = new Font("Segoe UI", text.Length > 2 ? 15f : 19f, FontStyle.Bold, GraphicsUnit.Pixel);
-            var size = g.MeasureString(text, font);
+            g.Clear(Color.Transparent);
+            Color color = connected ? Color.White : Color.Gray;
+            string glyph = muted ? "\uE74F" : VolumeGlyph(volume, maxVolume, connected);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixel;
+            // SystemDefault, SingleBitPerPixel, ClearTypeGridFit
+            using var font = new Font("Segoe Fluent Icons", 32f, FontStyle.Regular, GraphicsUnit.Pixel);
             using var brush = new SolidBrush(color);
-            g.DrawString(text, font, brush, (32 - size.Width) / 2, (32 - size.Height) / 2);
-            if (muted && connected)
-            {
-                using var pen = new Pen(Color.Orange, 2.5f);
-                g.DrawLine(pen, 4, 27, 28, 5);
-            }
+            var size = g.MeasureString(glyph, font);
+            g.DrawString(glyph, font, brush,
+                (32 - size.Width) / 2, (32 - size.Height) / 2 + 2);
         }
 
         IntPtr newHandle = bmp.GetHicon();
         _icon.Icon = Icon.FromHandle(newHandle);
         if (_currentIconHandle != IntPtr.Zero) Native.DestroyIcon(_currentIconHandle);
         _currentIconHandle = newHandle;
+    }
+
+    static string VolumeGlyph(double volume, double maxVolume, bool connected)
+    {
+        if (!connected || maxVolume <= 0 || volume <= 0) return "\uE992";
+        int waves = Math.Clamp((int)Math.Ceiling(volume / maxVolume * 3), 1, 3);
+        return char.ConvertFromUtf32(0xE992 + waves);
     }
 
     Rectangle GetTrayIconRect()
