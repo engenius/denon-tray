@@ -75,10 +75,22 @@ sealed class TrayApp : ApplicationContext
         _flyoutHideTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _flyoutHideTimer.Tick += (_, _) =>
         {
+            if (_flyout.Bounds.Contains(Cursor.Position))
+            {
+                _flyoutHideTimer.Stop();
+                return;
+            }
             _flyoutHideTimer.Stop();
             _flyout.KeepVisible = false;
             _flyout.Hide();
         };
+        _flyout.MouseEnter += (_, _) => _flyoutHideTimer.Stop();
+        _flyout.MouseLeave += (_, _) => ResumeFlyoutHideTimerWhenPointerLeaves();
+        foreach (Control control in _flyout.Controls)
+        {
+            control.MouseEnter += (_, _) => _flyoutHideTimer.Stop();
+            control.MouseLeave += (_, _) => ResumeFlyoutHideTimerWhenPointerLeaves();
+        }
 
         // If the cached address stops working (e.g. DHCP gave the receiver a
         // new IP), quietly rediscover and follow the same device by its UDN.
@@ -300,6 +312,13 @@ sealed class TrayApp : ApplicationContext
                 : new Point(tray.Left + tray.Width / 2, tray.Top + tray.Height / 2);
             _flyout.ShowNear(anchor);
         }
+        _flyoutHideTimer.Stop();
+        if (!_flyout.Bounds.Contains(Cursor.Position)) _flyoutHideTimer.Start();
+    }
+
+    void ResumeFlyoutHideTimerWhenPointerLeaves()
+    {
+        if (!_flyout.KeepVisible || _flyout.Bounds.Contains(Cursor.Position)) return;
         _flyoutHideTimer.Stop();
         _flyoutHideTimer.Start();
     }
