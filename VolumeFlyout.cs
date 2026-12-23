@@ -48,7 +48,7 @@ sealed class VolumeFlyout : Form
             Bounds = new Rectangle(0, 40, 80, 18),
         };
 
-        _bar = new TrackBar
+        _bar = new FocuslessTrackBar
         {
             Orientation = Orientation.Vertical,
             TickStyle = TickStyle.None,
@@ -150,5 +150,24 @@ sealed class VolumeFlyout : Form
             Hide();
         }
         base.OnFormClosing(e);
+    }
+}
+
+sealed class FocuslessTrackBar : TrackBar
+{
+    const int WmSetFocus = 0x0007;
+
+    public FocuslessTrackBar()
+    {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
+    }
+
+    protected override bool ShowFocusCues => false;
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmSetFocus) return;
+        base.WndProc(ref m);
     }
 }

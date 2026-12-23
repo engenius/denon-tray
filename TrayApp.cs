@@ -24,6 +24,8 @@ sealed class TrayApp : ApplicationContext
     bool _dialogOpen;
     bool _balloonIsLimiter;
     FlyoutOpenReason _flyoutOpenReason;
+    int _trayWheelChangesPending;
+    long _lastTrayWheelTick;
     long _disconnectedSinceTick = -1;
     long _lastAutoDiscoverTick;
     long _lastLimitNoticeTick;
@@ -145,6 +147,11 @@ sealed class TrayApp : ApplicationContext
             if (!initialVolumeReceived)
             {
                 initialVolumeReceived = true;
+                RefreshUi();
+                return;
+            }
+            if (ConsumeTrayWheelVolumeChange())
+            {
                 RefreshUi();
                 return;
             }
@@ -349,6 +356,11 @@ sealed class TrayApp : ApplicationContext
         bool overFlyout = _flyout.Visible && _flyout.Bounds.Contains(screenPoint);
         if (!overTray && !overFlyout) return false;
         if (_denon is null) return true;
+        if (overTray && !overFlyout)
+        {
+            Interlocked.Increment(ref _trayWheelChangesPending);
+            Interlocked.Exchange(ref _lastTrayWheelTick, Environment.TickCount64);
+        }
 
         if (delta > 0)
         {
@@ -367,6 +379,23 @@ sealed class TrayApp : ApplicationContext
             _ = _denon.VolumeDown();
         }
         return true;
+    }
+
+    bool ConsumeTrayWheelVolumeChange()
+    {
+        if (Environment.TickCount64 - Interlocked.Read(ref _lastTrayWheelTick) > 1500)
+        {
+            Interlocked.Exchange(ref _trayWheelChangesPending, 0);
+            return false;
+        }
+
+        while (true)
+        {
+            int pending = Volatile.Read(ref _trayWheelChangesPending);
+            if (pending <= 0) return false;
+            if (Interlocked.CompareExchange(ref _trayWheelChangesPending, pending - 1, pending) == pending)
+                return true;
+        }
     }
 
     void RefreshUi()
