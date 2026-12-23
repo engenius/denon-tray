@@ -6,6 +6,8 @@ namespace DenonTray;
 
 sealed class TrayApp : ApplicationContext
 {
+    enum FlyoutOpenReason { None, Icon, VolumeChange }
+
     const string RunKeyName = "DenonTray";
 
     readonly NotifyIcon _icon;
@@ -21,7 +23,7 @@ sealed class TrayApp : ApplicationContext
     double? _pendingVolume;
     bool _dialogOpen;
     bool _balloonIsLimiter;
-    bool _flyoutOpenedByUser;
+    FlyoutOpenReason _flyoutOpenReason;
     long _disconnectedSinceTick = -1;
     long _lastAutoDiscoverTick;
     long _lastLimitNoticeTick;
@@ -76,6 +78,11 @@ sealed class TrayApp : ApplicationContext
         _flyoutHideTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _flyoutHideTimer.Tick += (_, _) =>
         {
+            if (_flyoutOpenReason != FlyoutOpenReason.VolumeChange)
+            {
+                _flyoutHideTimer.Stop();
+                return;
+            }
             if (_flyout.Bounds.Contains(Cursor.Position))
             {
                 _flyoutHideTimer.Stop();
@@ -132,8 +139,15 @@ sealed class TrayApp : ApplicationContext
         _denon?.Dispose();
         _disconnectedSinceTick = Environment.TickCount64;
         _denon = new DenonClient(host);
+        bool initialVolumeReceived = false;
         _denon.VolumeChanged += _ => _ui.Post(_ =>
         {
+            if (!initialVolumeReceived)
+            {
+                initialVolumeReceived = true;
+                RefreshUi();
+                return;
+            }
             KeepFlyoutVisibleAfterVolumeChange();
             RefreshUi();
         }, null);
@@ -292,7 +306,7 @@ sealed class TrayApp : ApplicationContext
         {
             _flyoutHideTimer.Stop();
             _flyout.KeepVisible = false;
-            _flyoutOpenedByUser = false;
+            _flyoutOpenReason = FlyoutOpenReason.None;
             _flyout.Hide();
             return;
         }
@@ -302,13 +316,13 @@ sealed class TrayApp : ApplicationContext
         if (Environment.TickCount64 - _flyout.LastHiddenTick < 300) return;
         RefreshUi();
         _flyout.ShowNear(Cursor.Position);
-        _flyoutOpenedByUser = true;
+        _flyoutOpenReason = FlyoutOpenReason.Icon;
     }
 
     void KeepFlyoutVisibleAfterVolumeChange()
     {
-        if (_flyout.Visible && _flyoutOpenedByUser) return;
-        _flyoutOpenedByUser = false;
+        if (_flyout.Visible && _flyoutOpenReason == FlyoutOpenReason.Icon) return;
+        _flyoutOpenReason = FlyoutOpenReason.VolumeChange;
         _flyout.KeepVisible = true;
         if (!_flyout.Visible)
         {
@@ -323,7 +337,8 @@ sealed class TrayApp : ApplicationContext
 
     void ResumeFlyoutHideTimerWhenPointerLeaves()
     {
-        if (!_flyout.KeepVisible || _flyout.Bounds.Contains(Cursor.Position)) return;
+        if (_flyoutOpenReason != FlyoutOpenReason.VolumeChange ||
+            !_flyout.KeepVisible || _flyout.Bounds.Contains(Cursor.Position)) return;
         _flyoutHideTimer.Stop();
         _flyoutHideTimer.Start();
     }
