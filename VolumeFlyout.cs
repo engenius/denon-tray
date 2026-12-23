@@ -155,5 +155,19 @@ sealed class VolumeFlyout : Form
 
 sealed class FocuslessTrackBar : TrackBar
 {
+    const int WmSetFocus = 0x0007;
+
+    public FocuslessTrackBar()
+    {
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
+    }
+
     protected override bool ShowFocusCues => false;
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmSetFocus) return;
+        base.WndProc(ref m);
+    }
 }
