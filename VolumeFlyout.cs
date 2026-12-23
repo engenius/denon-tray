@@ -48,7 +48,7 @@ sealed class VolumeFlyout : Form
             Bounds = new Rectangle(0, 40, 80, 18),
         };
 
-        _bar = new TrackBar
+        _bar = new FocuslessTrackBar
         {
             Orientation = Orientation.Vertical,
             TickStyle = TickStyle.None,
@@ -151,4 +151,9 @@ sealed class VolumeFlyout : Form
         }
         base.OnFormClosing(e);
     }
+}
+
+sealed class FocuslessTrackBar : TrackBar
+{
+    protected override bool ShowFocusCues => false;
 }
