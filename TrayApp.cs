@@ -421,7 +421,8 @@ sealed class TrayApp : ApplicationContext
             g.Clear(Color.Transparent);
             Color color = connected ? Color.White : Color.Gray;
             string glyph = muted ? "\uE74F" : VolumeGlyph(volume, maxVolume, connected);
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixel;
+            // SystemDefault, SingleBitPerPixel, ClearTypeGridFit
             using var font = new Font("Segoe Fluent Icons", 32f, FontStyle.Regular, GraphicsUnit.Pixel);
             using var brush = new SolidBrush(color);
             var size = g.MeasureString(glyph, font);
