@@ -6,6 +6,8 @@ namespace DenonTray;
 
 sealed class TrayApp : ApplicationContext
 {
+    enum FlyoutOpenReason { None, Icon, VolumeChange }
+
     const string RunKeyName = "DenonTray";
 
     readonly NotifyIcon _icon;
@@ -21,6 +23,7 @@ sealed class TrayApp : ApplicationContext
     double? _pendingVolume;
     bool _dialogOpen;
     bool _balloonIsLimiter;
+    FlyoutOpenReason _flyoutOpenReason;
     long _disconnectedSinceTick = -1;
     long _lastAutoDiscoverTick;
     long _lastLimitNoticeTick;
@@ -75,10 +78,27 @@ sealed class TrayApp : ApplicationContext
         _flyoutHideTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _flyoutHideTimer.Tick += (_, _) =>
         {
+            if (_flyoutOpenReason != FlyoutOpenReason.VolumeChange)
+            {
+                _flyoutHideTimer.Stop();
+                return;
+            }
+            if (_flyout.Bounds.Contains(Cursor.Position))
+            {
+                _flyoutHideTimer.Stop();
+                return;
+            }
             _flyoutHideTimer.Stop();
             _flyout.KeepVisible = false;
             _flyout.Hide();
         };
+        _flyout.MouseEnter += (_, _) => _flyoutHideTimer.Stop();
+        _flyout.MouseLeave += (_, _) => ResumeFlyoutHideTimerWhenPointerLeaves();
+        foreach (Control control in _flyout.Controls)
+        {
+            control.MouseEnter += (_, _) => _flyoutHideTimer.Stop();
+            control.MouseLeave += (_, _) => ResumeFlyoutHideTimerWhenPointerLeaves();
+        }
 
         // If the cached address stops working (e.g. DHCP gave the receiver a
         // new IP), quietly rediscover and follow the same device by its UDN.
@@ -119,8 +139,15 @@ sealed class TrayApp : ApplicationContext
         _denon?.Dispose();
         _disconnectedSinceTick = Environment.TickCount64;
         _denon = new DenonClient(host);
+        bool initialVolumeReceived = false;
         _denon.VolumeChanged += _ => _ui.Post(_ =>
         {
+            if (!initialVolumeReceived)
+            {
+                initialVolumeReceived = true;
+                RefreshUi();
+                return;
+            }
             KeepFlyoutVisibleAfterVolumeChange();
             RefreshUi();
         }, null);
@@ -279,6 +306,7 @@ sealed class TrayApp : ApplicationContext
         {
             _flyoutHideTimer.Stop();
             _flyout.KeepVisible = false;
+            _flyoutOpenReason = FlyoutOpenReason.None;
             _flyout.Hide();
             return;
         }
@@ -288,10 +316,13 @@ sealed class TrayApp : ApplicationContext
         if (Environment.TickCount64 - _flyout.LastHiddenTick < 300) return;
         RefreshUi();
         _flyout.ShowNear(Cursor.Position);
+        _flyoutOpenReason = FlyoutOpenReason.Icon;
     }
 
     void KeepFlyoutVisibleAfterVolumeChange()
     {
+        if (_flyout.Visible && _flyoutOpenReason == FlyoutOpenReason.Icon) return;
+        _flyoutOpenReason = FlyoutOpenReason.VolumeChange;
         _flyout.KeepVisible = true;
         if (!_flyout.Visible)
         {
@@ -300,6 +331,14 @@ sealed class TrayApp : ApplicationContext
                 : new Point(tray.Left + tray.Width / 2, tray.Top + tray.Height / 2);
             _flyout.ShowNear(anchor);
         }
+        _flyoutHideTimer.Stop();
+        if (!_flyout.Bounds.Contains(Cursor.Position)) _flyoutHideTimer.Start();
+    }
+
+    void ResumeFlyoutHideTimerWhenPointerLeaves()
+    {
+        if (_flyoutOpenReason != FlyoutOpenReason.VolumeChange ||
+            !_flyout.KeepVisible || _flyout.Bounds.Contains(Cursor.Position)) return;
         _flyoutHideTimer.Stop();
         _flyoutHideTimer.Start();
     }
