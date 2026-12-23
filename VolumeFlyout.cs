@@ -8,6 +8,7 @@ sealed class VolumeFlyout : Form
     public event Action? MuteToggleRequested;
 
     public long LastHiddenTick { get; private set; }
+    public bool KeepVisible { get; set; }
 
     readonly TrackBar _bar;
     readonly Label _volLabel;
@@ -126,6 +127,7 @@ sealed class VolumeFlyout : Form
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
+        if (KeepVisible) return;
         LastHiddenTick = Environment.TickCount64;
         Hide();
     }

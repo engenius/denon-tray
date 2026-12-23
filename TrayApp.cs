@@ -12,6 +12,7 @@ sealed class TrayApp : ApplicationContext
     readonly VolumeFlyout _flyout;
     readonly SynchronizationContext _ui;
     readonly System.Windows.Forms.Timer _sendTimer;
+    readonly System.Windows.Forms.Timer _flyoutHideTimer;
     readonly System.Windows.Forms.Timer _rediscoverTimer;
     readonly ToolStripMenuItem _muteMenuItem;
     readonly Config _config;
@@ -71,6 +72,14 @@ sealed class TrayApp : ApplicationContext
             }
         };
 
+        _flyoutHideTimer = new System.Windows.Forms.Timer { Interval = 2000 };
+        _flyoutHideTimer.Tick += (_, _) =>
+        {
+            _flyoutHideTimer.Stop();
+            _flyout.KeepVisible = false;
+            _flyout.Hide();
+        };
+
         // If the cached address stops working (e.g. DHCP gave the receiver a
         // new IP), quietly rediscover and follow the same device by its UDN.
         _rediscoverTimer = new System.Windows.Forms.Timer { Interval = 10_000 };
@@ -79,6 +88,7 @@ sealed class TrayApp : ApplicationContext
 
         _flyout.VolumeRequested += v =>
         {
+            KeepFlyoutVisibleAfterVolumeChange();
             if (_denon is null) return;
             if (_config.LimiterEnabled && v > _config.VolumeLimit)
             {
@@ -109,7 +119,11 @@ sealed class TrayApp : ApplicationContext
         _denon?.Dispose();
         _disconnectedSinceTick = Environment.TickCount64;
         _denon = new DenonClient(host);
-        _denon.VolumeChanged += _ => _ui.Post(_ => RefreshUi(), null);
+        _denon.VolumeChanged += _ => _ui.Post(_ =>
+        {
+            KeepFlyoutVisibleAfterVolumeChange();
+            RefreshUi();
+        }, null);
         _denon.MuteChanged += _ => _ui.Post(_ => RefreshUi(), null);
         _denon.ConnectionChanged += ok => _ui.Post(_ =>
         {
@@ -263,14 +277,31 @@ sealed class TrayApp : ApplicationContext
     {
         if (_flyout.Visible)
         {
+            _flyoutHideTimer.Stop();
+            _flyout.KeepVisible = false;
             _flyout.Hide();
             return;
         }
+        _flyout.KeepVisible = false;
         // Clicking the icon deactivates (hides) an open flyout just before this
         // click event arrives; don't instantly reopen it.
         if (Environment.TickCount64 - _flyout.LastHiddenTick < 300) return;
         RefreshUi();
         _flyout.ShowNear(Cursor.Position);
+    }
+
+    void KeepFlyoutVisibleAfterVolumeChange()
+    {
+        _flyout.KeepVisible = true;
+        if (!_flyout.Visible)
+        {
+            Rectangle tray = GetTrayIconRect();
+            Point anchor = tray.IsEmpty ? Cursor.Position
+                : new Point(tray.Left + tray.Width / 2, tray.Top + tray.Height / 2);
+            _flyout.ShowNear(anchor);
+        }
+        _flyoutHideTimer.Stop();
+        _flyoutHideTimer.Start();
     }
 
     bool OnGlobalWheel(Point screenPoint, int delta)
@@ -383,6 +414,7 @@ sealed class TrayApp : ApplicationContext
     {
         WheelHook.Uninstall();
         _rediscoverTimer.Stop();
+        _flyoutHideTimer.Stop();
         _icon.Visible = false;
         _icon.Dispose();
         _denon?.Dispose();
