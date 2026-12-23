@@ -21,6 +21,7 @@ sealed class TrayApp : ApplicationContext
     double? _pendingVolume;
     bool _dialogOpen;
     bool _balloonIsLimiter;
+    bool _flyoutOpenedByUser;
     long _disconnectedSinceTick = -1;
     long _lastAutoDiscoverTick;
     long _lastLimitNoticeTick;
@@ -291,6 +292,7 @@ sealed class TrayApp : ApplicationContext
         {
             _flyoutHideTimer.Stop();
             _flyout.KeepVisible = false;
+            _flyoutOpenedByUser = false;
             _flyout.Hide();
             return;
         }
@@ -300,10 +302,13 @@ sealed class TrayApp : ApplicationContext
         if (Environment.TickCount64 - _flyout.LastHiddenTick < 300) return;
         RefreshUi();
         _flyout.ShowNear(Cursor.Position);
+        _flyoutOpenedByUser = true;
     }
 
     void KeepFlyoutVisibleAfterVolumeChange()
     {
+        if (_flyout.Visible && _flyoutOpenedByUser) return;
+        _flyoutOpenedByUser = false;
         _flyout.KeepVisible = true;
         if (!_flyout.Visible)
         {
