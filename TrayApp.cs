@@ -429,16 +429,23 @@ sealed class TrayApp : ApplicationContext
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixel;
             // SystemDefault, SingleBitPerPixel, ClearTypeGridFit
             using var font = new Font("Segoe Fluent Icons", 32f, FontStyle.Regular, GraphicsUnit.Pixel);
-            using var brush = new SolidBrush(color);
-            var size = g.MeasureString(glyph, font);
-            g.DrawString(glyph, font, brush,
-                (32 - size.Width) / 2, (32 - size.Height) / 2 + 2);
+            string disabledGlyph = muted ? "\uE74F" : "\uE995";
+            DrawGlyph(g, disabledGlyph, font, Color.FromArgb(0x49, 0x49, 0x49));
+            DrawGlyph(g, glyph, font, color);
         }
 
         IntPtr newHandle = bmp.GetHicon();
         _icon.Icon = Icon.FromHandle(newHandle);
         if (_currentIconHandle != IntPtr.Zero) Native.DestroyIcon(_currentIconHandle);
         _currentIconHandle = newHandle;
+    }
+
+    static void DrawGlyph(Graphics graphics, string glyph, Font font, Color color)
+    {
+        using var brush = new SolidBrush(color);
+        var size = graphics.MeasureString(glyph, font);
+        graphics.DrawString(glyph, font, brush,
+            (32 - size.Width) / 2, (32 - size.Height) / 2 + 2);
     }
 
     static string VolumeGlyph(double volume, double maxVolume, bool connected)
