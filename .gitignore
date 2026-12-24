@@ -1,6 +1,8 @@
 bin/
 obj/
 *.user
+*.sublime-project
+*.sublime-workspace
 .vs/
 
 # local notes, not for publication
