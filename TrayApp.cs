@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Win32;
@@ -18,6 +19,7 @@ sealed class TrayApp : ApplicationContext
     readonly System.Windows.Forms.Timer _rediscoverTimer;
     readonly ToolStripMenuItem _muteMenuItem;
     readonly Config _config;
+    readonly GlobalHotkeys _globalHotkeys;
     DenonClient? _denon;
     IntPtr _currentIconHandle;
     double? _pendingVolume;
@@ -129,6 +131,15 @@ sealed class TrayApp : ApplicationContext
 
         WheelHook.Wheel += OnGlobalWheel;
         WheelHook.Install();
+        _globalHotkeys = new GlobalHotkeys();
+        _globalHotkeys.Pressed += OnGlobalHotkey;
+        if (!_globalHotkeys.TryInstall(out int hotkeyError))
+        {
+            _globalHotkeys.Dispose();
+            _icon.ShowBalloonTip(5000, "Global hotkeys unavailable",
+                $"Could not register F13, F14, and F15: {new Win32Exception(hotkeyError).Message}",
+                ToolTipIcon.Warning);
+        }
 
         RefreshUi();
 
@@ -387,6 +398,38 @@ sealed class TrayApp : ApplicationContext
         return true;
     }
 
+    void OnGlobalHotkey(uint key)
+    {
+        if (key == GlobalHotkeys.F13)
+        {
+            ToggleMute();
+            return;
+        }
+
+        if (_denon is null) return;
+        double direction = key == GlobalHotkeys.F14 ? -1 : 1;
+        double current = _pendingVolume ?? _denon.Volume;
+        double fraction = current - Math.Floor(current);
+        double next = Math.Abs(fraction - 0.5) < 0.001
+            ? direction > 0 ? Math.Ceiling(current) : Math.Floor(current)
+            : current + direction;
+        next = Math.Clamp(next, 0, _denon.MaxVolume);
+        if (_config.LimiterEnabled && direction > 0 && next > _config.VolumeLimit)
+        {
+            next = _config.VolumeLimit;
+            NotifyLimiterEngaged();
+        }
+
+        KeepFlyoutVisibleAfterVolumeChange();
+        _pendingVolume = next;
+        if (!_sendTimer.Enabled)
+        {
+            _sendTimer.Start();
+            _pendingVolume = null;
+            _ = _denon.SetVolume(next);
+        }
+    }
+
     bool ConsumeTrayWheelVolumeChange()
     {
         if (Environment.TickCount64 - Interlocked.Read(ref _lastTrayWheelTick) > 1500)
@@ -499,6 +542,7 @@ sealed class TrayApp : ApplicationContext
     void ExitApp()
     {
         WheelHook.Uninstall();
+        _globalHotkeys.Dispose();
         _rediscoverTimer.Stop();
         _flyoutHideTimer.Stop();
         _icon.Visible = false;
