@@ -164,6 +164,7 @@ sealed class TrayApp : ApplicationContext
             _disconnectedSinceTick = ok ? -1 : Environment.TickCount64;
             RefreshUi();
         }, null);
+        _denon.Start();
         RefreshUi();
     }
 

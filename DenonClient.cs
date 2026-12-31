@@ -23,11 +23,17 @@ sealed class DenonClient : IDisposable
     NetworkStream? _stream;
     readonly SemaphoreSlim _sendLock = new(1, 1);
     readonly CancellationTokenSource _cts = new();
+    bool _muteQueryStartedForConnection;
+    volatile bool _muteStatusReceivedForConnection;
 
     public DenonClient(string host, int port = 23)
     {
         _host = host;
         _port = port;
+    }
+
+    public void Start()
+    {
         _ = Task.Run(RunAsync);
     }
 
@@ -43,8 +49,9 @@ sealed class DenonClient : IDisposable
                 Connected = true;
                 ConnectionChanged?.Invoke(true);
 
+                _muteQueryStartedForConnection = false;
+                _muteStatusReceivedForConnection = false;
                 await SendAsync("MV?");
-                await SendAsync("MU?");
 
                 var buf = new byte[512];
                 var line = new StringBuilder();
@@ -96,17 +103,46 @@ sealed class DenonClient : IDisposable
             {
                 Volume = v;
                 VolumeChanged?.Invoke(v);
+                if (!_muteQueryStartedForConnection)
+                {
+                    _muteQueryStartedForConnection = true;
+                    if (_stream is NetworkStream stream)
+                        _ = QueryMuteStatusAsync(stream);
+                }
             }
         }
         else if (line == "MUON")
         {
             Muted = true;
+            _muteStatusReceivedForConnection = true;
             MuteChanged?.Invoke(true);
         }
         else if (line == "MUOFF")
         {
             Muted = false;
+            _muteStatusReceivedForConnection = true;
             MuteChanged?.Invoke(false);
+        }
+    }
+
+    async Task QueryMuteStatusAsync(NetworkStream stream)
+    {
+        try
+        {
+            for (int attempt = 0; attempt < 5 && ReferenceEquals(_stream, stream)
+                && !_muteStatusReceivedForConnection; attempt++)
+            {
+                await SendAsync("MU?");
+                await Task.Delay(500, _cts.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown cancels any outstanding status retries.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Shutdown may dispose the send lock while a retry is pending.
         }
     }
 
@@ -125,7 +161,11 @@ sealed class DenonClient : IDisposable
 
     public Task VolumeUp() => SendAsync("MVUP");
     public Task VolumeDown() => SendAsync("MVDOWN");
-    public Task SetMute(bool on) => SendAsync(on ? "MUON" : "MUOFF");
+    public async Task SetMute(bool on)
+    {
+        await SendAsync(on ? "MUON" : "MUOFF");
+        await SendAsync("MU?");
+    }
 
     public Task SetVolume(double volume)
     {
